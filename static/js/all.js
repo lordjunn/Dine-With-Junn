@@ -92,6 +92,9 @@ document.addEventListener('DOMContentLoaded', function() {
     } else if (currentMode === 'endings') {
       allItems = rawDatabase.summaries || [];
       viewHeading.textContent = 'All Month Endings & Retrospectives';
+    } else if (currentMode === 'spendings') {
+      allItems = rawDatabase.summaries || [];
+      viewHeading.textContent = 'Complete Monthly Spending Breakdowns';
     } else {
       allItems = rawDatabase.meals || [];
       viewHeading.textContent = 'All Food Logs';
@@ -174,6 +177,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
       // 2. Text terms match
       if (!terms.length) return true;
+      let expenseTerms = '';
+      if (item.expenses_etc) {
+        expenseTerms += ' ' + item.expenses_etc.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
+      }
+      if (item.expenses_work_claims) {
+        expenseTerms += ' ' + item.expenses_work_claims.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
+      }
+      if (item.expenses_adulting) {
+        expenseTerms += ' ' + item.expenses_adulting.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
+      }
+
       const haystack = (
         (item.dish_name || '') + ' ' +
         (item.restaurant || '') + ' ' +
@@ -188,7 +202,8 @@ document.addEventListener('DOMContentLoaded', function() {
         (item.intro_text || '') + ' ' +
         (item.era || '') + ' ' +
         (item.teaser || '') + ' ' +
-        (item.reasons ? item.reasons.join(' ') : '')
+        (item.reasons ? item.reasons.join(' ') : '') + ' ' +
+        expenseTerms
       ).toLowerCase();
 
       return terms.every(t => haystack.includes(t));
@@ -342,6 +357,112 @@ document.addEventListener('DOMContentLoaded', function() {
             `}
             <div class="search-date-link">
               <a href="${item.month_slug}.html#month-header-card">Open Full Month (${item.month_slug}) &rarr;</a>
+            </div>
+          </div>
+        </article>
+      `;}).join('');
+    } else if (currentMode === 'spendings') {
+      // Complete Spending Breakdown Cards View
+      resultsList.innerHTML = sorted.map(item => {
+        const monthLabel = item.title ? item.title.replace('Food Archive - ', '') : (item.month_year || item.month_slug);
+        const eraBadge = item.era
+          ? `<span class="badge" style="background: rgba(140, 0, 255, 0.15); color: #c084fc; border: 1px solid rgba(140, 0, 255, 0.3); font-size: 0.75rem; padding: 0.2rem 0.6rem; border-radius: 999px; margin-left: 0.5rem;">${item.era}</span>`
+          : '';
+
+        const formatLi = (it) => {
+          const dayPrefix = it.day ? `(${it.day}) ` : '';
+          const noteHtml = it.note
+            ? ` <span class="expense-note-badge" tabindex="0" title="${it.note.replace(/"/g, '&quot;')}" aria-label="${it.note.replace(/"/g, '&quot;')}"><span class="expense-note-icon">💬</span><span class="expense-note-tooltip">${it.note}</span></span>`
+            : '';
+          return `<li>${dayPrefix}${it.label} - RM ${Number(it.amount || 0).toFixed(2)}${noteHtml}</li>`;
+        };
+
+        const etcListHtml = (item.expenses_etc && item.expenses_etc.length)
+          ? `<li class="stat-etc">
+               <strong>Etc. Expenses:</strong> RM ${Number(item.etcExpenses || 0).toFixed(2)}
+               <ul class="etc-nested-list">
+                 ${item.expenses_etc.map(formatLi).join('')}
+               </ul>
+             </li>`
+          : '';
+
+        const workClaimsListHtml = (item.expenses_work_claims && item.expenses_work_claims.length)
+          ? `<li class="stat-work-claims">
+               <strong>💼 Work Claims (Reimbursed):</strong> RM ${Number(item.work_claims_total || 0).toFixed(2)}
+               <ul class="etc-nested-list">
+                 ${item.expenses_work_claims.map(formatLi).join('')}
+               </ul>
+             </li>`
+          : '';
+
+        let adultingListHtml = '';
+        if (item.expenses_adulting && item.expenses_adulting.length) {
+          adultingListHtml = `
+            <li class="stat-adulting">
+              <strong>${item.rental_label || 'Adulting fees'}:</strong> RM ${Number(item.rental || 0).toFixed(2)}
+              <ul class="etc-nested-list">
+                ${item.expenses_adulting.map(formatLi).join('')}
+              </ul>
+            </li>`;
+        } else if (item.rental > 0) {
+          adultingListHtml = `<li><strong>${item.rental_label || 'Adulting fees'}:</strong> RM ${Number(item.rental).toFixed(2)}</li>`;
+        }
+
+        const utilNoteHtml = item.utilities_note
+          ? ` <span class="expense-note-badge" tabindex="0" title="${item.utilities_note.replace(/"/g, '&quot;')}" aria-label="${item.utilities_note.replace(/"/g, '&quot;')}"><span class="expense-note-icon">💬</span><span class="expense-note-tooltip">${item.utilities_note}</span></span>`
+          : '';
+        const petrolNoteHtml = item.petrol_note
+          ? ` <span class="expense-note-badge" tabindex="0" title="${item.petrol_note.replace(/"/g, '&quot;')}" aria-label="${item.petrol_note.replace(/"/g, '&quot;')}"><span class="expense-note-icon">💬</span><span class="expense-note-tooltip">${item.petrol_note}</span></span>`
+          : '';
+
+        const utilHtml = (item.utilities > 0)
+          ? `<li><strong>${item.utilities_label || 'Utilities'}:</strong> RM ${Number(item.utilities).toFixed(2)}${utilNoteHtml}</li>`
+          : '';
+        const petrolHtml = (item.petrol > 0)
+          ? `<li><strong>Petrol:</strong> RM ${Number(item.petrol).toFixed(2)}${petrolNoteHtml}</li>`
+          : '';
+
+        const bAvgHtml = (item.breakfast_count > 1) ? ` <span class="avg-note">(~RM ${Number(item.breakfast_avg || 0).toFixed(2)} per meal)</span>` : '';
+        const lAvgHtml = (item.lunch_count > 1) ? ` <span class="avg-note">(~RM ${Number(item.lunch_avg || 0).toFixed(2)} per meal)</span>` : '';
+        const dAvgHtml = (item.dinner_count > 1) ? ` <span class="avg-note">(~RM ${Number(item.dinner_avg || 0).toFixed(2)} per meal)</span>` : '';
+
+        return `
+        <article class="search-item-card spending-card-item">
+          <div class="spending-summary-box full-spending-box">
+            <div class="spending-header-row">
+              <div class="spending-title-group">
+                <h3>📊 Complete Spending Breakdown</h3>
+                <span class="spending-month-subtitle">${monthLabel} ${eraBadge}</span>
+              </div>
+              <div class="cash-damage-badge">
+                <span class="damage-label">Total Cash Damage</span>
+                <span class="damage-amount">RM ${Number(item.total_cash_damage || 0).toFixed(2)}</span>
+              </div>
+            </div>
+            <ul class="spending-list">
+              <li class="stat-pure-food">
+                <strong>Purely food expenses:</strong> RM ${Number(item.purely_food || 0).toFixed(2)}
+              </li>
+              <li>
+                <strong>Breakfast:</strong> RM ${Number(item.breakfast || 0).toFixed(2)}${bAvgHtml}
+              </li>
+              <li>
+                <strong>Lunch:</strong> RM ${Number(item.lunch || 0).toFixed(2)}${lAvgHtml}
+              </li>
+              <li>
+                <strong>Dinner:</strong> RM ${Number(item.dinner || 0).toFixed(2)}${dAvgHtml}
+              </li>
+              <li class="stat-avg-day">
+                <strong>Average cost per day:</strong> RM ${Number(item.avgPerDay || 0).toFixed(2)}
+              </li>
+              ${etcListHtml}
+              ${workClaimsListHtml}
+              ${adultingListHtml}
+              ${utilHtml}
+              ${petrolHtml}
+            </ul>
+            <div class="search-date-link spending-footer-link">
+              <a href="${item.month_slug}.html#outro-section">Open Full Month (${item.month_slug}) &rarr;</a>
             </div>
           </div>
         </article>

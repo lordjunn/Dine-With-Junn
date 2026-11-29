@@ -674,8 +674,20 @@ class SiteBuilder:
         elif month.expenses.rental > 0:
             rent_html = f"<li><strong>{month.expenses.rental_label}:</strong> RM {month.expenses.rental:.2f}</li>"
 
-        util_html = f"<li><strong>{month.expenses.utilities_label}:</strong> RM {month.expenses.utilities:.2f}</li>" if month.expenses.utilities > 0 else ""
-        petrol_html = f"<li><strong>Petrol:</strong> RM {month.expenses.petrol:.2f}</li>" if month.expenses.petrol > 0 else ""
+        util_note_html = ""
+        if month.expenses.utilities_note:
+            import html as py_html
+            safe_u_note = py_html.escape(month.expenses.utilities_note)
+            util_note_html = f' <span class="expense-note-badge" tabindex="0" title="{safe_u_note}" aria-label="{safe_u_note}"><span class="expense-note-icon">💬</span><span class="expense-note-tooltip">{safe_u_note}</span></span>'
+
+        petrol_note_html = ""
+        if month.expenses.petrol_note:
+            import html as py_html
+            safe_p_note = py_html.escape(month.expenses.petrol_note)
+            petrol_note_html = f' <span class="expense-note-badge" tabindex="0" title="{safe_p_note}" aria-label="{safe_p_note}"><span class="expense-note-icon">💬</span><span class="expense-note-tooltip">{safe_p_note}</span></span>'
+
+        util_html = f"<li><strong>{month.expenses.utilities_label}:</strong> RM {month.expenses.utilities:.2f}{util_note_html}</li>" if month.expenses.utilities > 0 else ""
+        petrol_html = f"<li><strong>Petrol:</strong> RM {month.expenses.petrol:.2f}{petrol_note_html}</li>" if month.expenses.petrol > 0 else ""
 
         # Work claims block (reimbursed by company, 0 personal damage)
         work_claims_html = ""
@@ -783,19 +795,23 @@ class SiteBuilder:
             starter_reasons = "; ".join(month_obj.reasons) if month_obj.reasons else ""
             starter_era = month_obj.archive.era if month_obj.archive.era else ""
 
-            # 1. Monthly Summary Record (for all.html Endings/Starters views & Insights Leaderboard)
+            # 1. Monthly Summary Record (for all.html Endings/Starters/Spendings views & Insights Leaderboard)
             summaries_records.append({
                 "month_slug": month_obj.slug,
                 "title": month_obj.title,
+                "month_year": month_obj.month_year,
                 "outro_title": month_obj.outro.title if month_obj.outro.title else month_obj.title,
                 "total_damage": analytics_obj.total_cash_damage,
                 "total_cash_damage": analytics_obj.total_cash_damage,
                 "purely_food": analytics_obj.purely_food_expenses,
                 "breakfast": analytics_obj.breakfast_total,
+                "breakfast_count": analytics_obj.breakfast_count,
                 "breakfast_avg": analytics_obj.breakfast_average,
                 "lunch": analytics_obj.lunch_total,
+                "lunch_count": analytics_obj.lunch_count,
                 "lunch_avg": analytics_obj.lunch_average,
                 "dinner": analytics_obj.dinner_total,
+                "dinner_count": analytics_obj.dinner_count,
                 "dinner_avg": analytics_obj.dinner_average,
                 "avgPerDay": analytics_obj.average_cost_per_day,
                 "etcExpenses": analytics_obj.etc_expenses_total,
@@ -807,6 +823,26 @@ class SiteBuilder:
                 "teaser": month_obj.archive.teaser,
                 "starter_image": month_obj.archive.image,
                 "reasons": month_obj.reasons,
+                "expenses_etc": [
+                    {"day": it.day, "label": it.label, "amount": it.amount, "note": it.note}
+                    for it in month_obj.expenses.etc
+                ],
+                "expenses_work_claims": [
+                    {"day": it.day, "label": it.label, "amount": it.amount, "note": it.note}
+                    for it in month_obj.expenses.work_claims
+                ],
+                "work_claims_total": analytics_obj.work_claims_total,
+                "expenses_adulting": [
+                    {"day": it.day, "label": it.label, "amount": it.amount, "note": it.note}
+                    for it in month_obj.expenses.adulting_items
+                ],
+                "rental": month_obj.expenses.rental,
+                "rental_label": month_obj.expenses.rental_label,
+                "utilities": month_obj.expenses.utilities,
+                "utilities_label": month_obj.expenses.utilities_label,
+                "utilities_note": month_obj.expenses.utilities_note,
+                "petrol": month_obj.expenses.petrol,
+                "petrol_note": month_obj.expenses.petrol_note,
                 "has_ending": bool(month_obj.outro.prose or month_obj.outro.title),
                 "has_starter": bool(month_obj.intro_text),
                 "date": f"{month_obj.year}-{month_obj.month:02d}-28"

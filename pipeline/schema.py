@@ -15,7 +15,9 @@ class Expenses:
     adulting_items: List[EtcExpenseItem] = field(default_factory=list)
     utilities: float = 0.0
     utilities_label: str = "Utilities"
+    utilities_note: str = ""
     petrol: float = 0.0
+    petrol_note: str = ""
     etc: List[EtcExpenseItem] = field(default_factory=list)
     work_claims: List[EtcExpenseItem] = field(default_factory=list)
 

@@ -223,10 +223,26 @@
           <li><strong>{{ month.expenses.rental_label }}:</strong> RM {{ "%.2f" | format(month.expenses.rental) }}</li>
         {% endif %}
         {% if month.expenses.utilities > 0 %}
-          <li><strong>{{ month.expenses.utilities_label }}:</strong> RM {{ "%.2f" | format(month.expenses.utilities) }}</li>
+          <li>
+            <strong>{{ month.expenses.utilities_label }}:</strong> RM {{ "%.2f" | format(month.expenses.utilities) }}
+            {% if month.expenses.utilities_note %}
+              <span class="expense-note-badge" tabindex="0" title="{{ month.expenses.utilities_note }}" aria-label="{{ month.expenses.utilities_note }}">
+                <span class="expense-note-icon">💬</span>
+                <span class="expense-note-tooltip">{{ month.expenses.utilities_note }}</span>
+              </span>
+            {% endif %}
+          </li>
         {% endif %}
         {% if month.expenses.petrol > 0 %}
-          <li><strong>Petrol:</strong> RM {{ "%.2f" | format(month.expenses.petrol) }}</li>
+          <li>
+            <strong>Petrol:</strong> RM {{ "%.2f" | format(month.expenses.petrol) }}
+            {% if month.expenses.petrol_note %}
+              <span class="expense-note-badge" tabindex="0" title="{{ month.expenses.petrol_note }}" aria-label="{{ month.expenses.petrol_note }}">
+                <span class="expense-note-icon">💬</span>
+                <span class="expense-note-tooltip">{{ month.expenses.petrol_note }}</span>
+              </span>
+            {% endif %}
+          </li>
         {% endif %}
       </ul>
     </div>

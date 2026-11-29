@@ -93,10 +93,24 @@ class MarkdownContentParser:
                 util_raw = expenses_raw[key]
                 util_label = "Household contribution" if "household" in key.lower() else "Utilities"
                 break
-        util_amount = self._clean_float(util_raw) if util_raw is not None else 0.0
+
+        util_amount = 0.0
+        util_note = ""
+        if isinstance(util_raw, dict):
+            util_amount = self._clean_float(util_raw.get("amount", 0.0))
+            util_note = str(util_raw.get("note", util_raw.get("comment", ""))).strip()
+        elif util_raw is not None:
+            util_amount = self._clean_float(util_raw)
 
         # 3. Petrol
-        petrol_amount = self._clean_float(expenses_raw.get("petrol", 0.0))
+        petrol_raw = expenses_raw.get("petrol", 0.0)
+        petrol_amount = 0.0
+        petrol_note = ""
+        if isinstance(petrol_raw, dict):
+            petrol_amount = self._clean_float(petrol_raw.get("amount", 0.0))
+            petrol_note = str(petrol_raw.get("note", petrol_raw.get("comment", ""))).strip()
+        elif petrol_raw is not None:
+            petrol_amount = self._clean_float(petrol_raw)
 
         # 4. Etc items
         etc_items = []
@@ -140,7 +154,9 @@ class MarkdownContentParser:
             adulting_items=adulting_items,
             utilities=util_amount,
             utilities_label=util_label,
+            utilities_note=util_note,
             petrol=petrol_amount,
+            petrol_note=petrol_note,
             etc=etc_items,
             work_claims=work_claims_items
         )
@@ -303,6 +319,26 @@ class MarkdownContentParser:
                     result["expenses"]["Adulting fees"] = []
                     i += 1
                     continue
+                elif stripped.startswith("utilities:") and not stripped.split(":", 1)[1].strip():
+                    current_list = "utilities_dict"
+                    result["expenses"]["utilities"] = {}
+                    i += 1
+                    continue
+                elif stripped.startswith("petrol:") and not stripped.split(":", 1)[1].strip():
+                    current_list = "petrol_dict"
+                    result["expenses"]["petrol"] = {}
+                    i += 1
+                    continue
+                elif current_list in ("utilities_dict", "petrol_dict"):
+                    if ":" in stripped and not stripped.startswith("-"):
+                        target_key = "utilities" if current_list == "utilities_dict" else "petrol"
+                        sk, sv = stripped.split(":", 1)
+                        sk, sv = sk.strip(), self._unquote(sv)
+                        result["expenses"][target_key][sk] = float(sv) if (sv.replace(".", "", 1).isdigit() and "." in sv) else (int(sv) if sv.isdigit() else sv)
+                        i += 1
+                        continue
+                    else:
+                        current_list = None
                 elif current_list in ("etc", "Adulting fees", "work_claims"):
                     if stripped.startswith("- "):
                         # New list item

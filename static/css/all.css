@@ -464,3 +464,222 @@
   color: #38bdf8;
   font-weight: bold;
 }
+
+/* --- Spending Breakdown View Card Styles --- */
+.spending-card-item {
+  display: block !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.spending-card-item .full-spending-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: var(--card-shadow);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.spending-card-item .full-spending-box:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--card-shadow-hover);
+}
+
+.spending-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.spending-title-group h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.spending-month-subtitle {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+}
+
+.spending-card-item .spending-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.15rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.spending-card-item .cash-damage-badge {
+  background: rgba(220, 38, 38, 0.08);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  padding: 0.4rem 0.85rem;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.spending-card-item .damage-label {
+  font-size: 0.72rem;
+  color: #dc2626;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.spending-card-item .damage-amount {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #dc2626;
+  font-family: var(--font-sans);
+}
+
+.spending-card-item .spending-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  font-size: 0.92rem;
+  color: var(--text-secondary);
+}
+
+.spending-card-item .spending-list li {
+  line-height: 1.5;
+}
+
+.spending-card-item .spending-list strong {
+  color: var(--text-primary);
+}
+
+.spending-card-item .stat-pure-food strong {
+  color: #f97316;
+}
+
+.spending-card-item .stat-avg-day {
+  margin-bottom: 0.4rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px dashed var(--border-subtle);
+}
+
+.spending-card-item .etc-nested-list {
+  list-style-type: disc;
+  padding-left: 1.5rem;
+  margin-top: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+}
+
+.spending-card-item .stat-work-claims strong {
+  color: #38bdf8;
+}
+
+.spending-card-item .stat-adulting strong {
+  color: #a855f7;
+}
+
+.spending-card-item .stat-etc strong {
+  color: var(--text-primary);
+}
+
+.spending-footer-link {
+  margin-top: 1.25rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.spending-footer-link a {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--accent-warm);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: color 0.15s ease;
+}
+
+.spending-footer-link a:hover {
+  color: var(--accent-warm-hover);
+  text-decoration: underline;
+}
+
+/* Expense Note Popover Badge for all.html */
+.expense-note-badge {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  cursor: pointer;
+  margin-left: 0.35rem;
+  vertical-align: middle;
+  outline: none;
+}
+
+.expense-note-icon {
+  font-size: 0.82rem;
+  opacity: 0.65;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  line-height: 1;
+}
+
+.expense-note-badge:hover .expense-note-icon,
+.expense-note-badge:focus .expense-note-icon {
+  opacity: 1;
+  transform: scale(1.15);
+}
+
+.expense-note-tooltip {
+  display: none;
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: normal;
+  min-width: 160px;
+  max-width: min(320px, 85vw);
+  width: max-content;
+  z-index: 100;
+  pointer-events: none;
+}
+
+.expense-note-tooltip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 10px;
+  border-width: 5px;
+  border-style: solid;
+  border-color: var(--border-strong) transparent transparent transparent;
+}
+
+.expense-note-badge:hover .expense-note-tooltip,
+.expense-note-badge:focus .expense-note-tooltip {
+  display: block;
+}
+
+
