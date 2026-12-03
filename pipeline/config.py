@@ -62,17 +62,27 @@ def load_site_config() -> dict:
             "nom_nom_days": "Nom nom days"
         }
     }
-    if CONFIG_FILE.exists():
-        try:
-            with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-                result = {**default_cfg, **data}
-                if "labels" in data:
-                    result["labels"] = {**default_cfg["labels"], **data["labels"]}
-                return result
-        except Exception:
-            pass
-    return default_cfg
+    if not CONFIG_FILE.exists():
+        return default_cfg
+
+    try:
+        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Unable to read {CONFIG_FILE.name}: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise ValueError(f"{CONFIG_FILE.name} must contain a JSON object.")
+
+    for section in ("author", "site", "labels", "recurring_monthly_expenses"):
+        if section in data and not isinstance(data[section], dict):
+            raise ValueError(f"{CONFIG_FILE.name} section '{section}' must be an object.")
+
+    result = {**default_cfg, **data}
+    for section in ("author", "site", "labels"):
+        if section in data:
+            result[section] = {**default_cfg[section], **data[section]}
+    return result
 
 # Site Metadata
 SITE_TITLE = "Dine with Junn"
