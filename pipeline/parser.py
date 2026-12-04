@@ -23,7 +23,7 @@ class MarkdownContentParser:
 
     def parse_text(self, text: str, filename: str = "") -> MonthData:
         """Parses Markdown text with YAML frontmatter."""
-        frontmatter_dict, body_text = self._split_frontmatter(text)
+        frontmatter_dict, body_text = self.parse_frontmatter(text)
 
         year = int(frontmatter_dict.get("year", 2026))
         month = int(frontmatter_dict.get("month", 7))
@@ -183,7 +183,7 @@ class MarkdownContentParser:
             days=days
         )
 
-    def _split_frontmatter(self, text: str) -> tuple[Dict[str, Any], str]:
+    def parse_frontmatter(self, text: str) -> tuple[Dict[str, Any], str]:
         """Extracts YAML frontmatter and returns (dict, markdown_body)."""
         if not text.startswith("---"):
             return {}, text

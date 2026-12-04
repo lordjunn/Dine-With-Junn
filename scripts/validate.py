@@ -6,7 +6,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-from pipeline.config import CONTENT_DIR, IMAGES_DIR, load_site_config
+from pipeline.config import CONTENT_DIR, load_site_config
+from pipeline.content_validation import validate_month_content
 from pipeline.parser import MarkdownContentParser
 from pipeline.builder import SiteBuilder
 
@@ -40,7 +41,13 @@ def validate_content_and_assets() -> int:
     for md_file in md_files:
         rel_md = md_file.relative_to(BASE_DIR)
         try:
-            month = parser.parse_file(md_file)
+            raw_text = md_file.read_text(encoding="utf-8")
+            frontmatter, body = parser.parse_frontmatter(raw_text)
+            errors.extend(
+                f"[{rel_md}] {message}"
+                for message in validate_month_content(frontmatter, body, md_file.name)
+            )
+            month = parser.parse_text(raw_text, filename=md_file.name)
         except Exception as e:
             errors.append(f"[{rel_md}] Failed to parse markdown: {e}")
             continue

@@ -157,8 +157,14 @@ def _snapshot_sources() -> dict:
     return snapshot
 
 
-def _watch_and_build(build_once, interval: float = 1.0):
-    """Runs build_once() now, then again whenever a source file changes. Ctrl+C to stop."""
+def _watch_and_build(
+    build_once,
+    interval: float = 0.5,
+    debounce: float = 1.5,
+    stop_event=None,
+    initial_build: bool = True,
+):
+    """Builds once, then rebuilds after watched sources stay unchanged for a while."""
     import time
 
     def safe_build():
@@ -167,25 +173,45 @@ def _watch_and_build(build_once, interval: float = 1.0):
         except Exception as exc:  # keep watching so a half-saved file doesn't kill the loop
             print(f"[!] Build failed: {exc}")
 
-    safe_build()
+    if initial_build:
+        safe_build()
     previous = _snapshot_sources()
-    print("[*] Watching content/, templates/, static/, images/, themes/ and config.json... (Ctrl+C to stop)")
+    pending_since = None
+    pending_changes = set()
+    print("[*] Watching content/, templates/, static/, images/, themes/ and config.json...")
+    print(f"    Rebuilding after {debounce:g}s without changes. Press Ctrl+C to stop.")
     print("    Changes to Python files in pipeline/ or scripts/ need a restart.")
     try:
-        while True:
-            time.sleep(interval)
+        while stop_event is None or not stop_event.is_set():
+            if stop_event is not None:
+                if stop_event.wait(interval):
+                    break
+            else:
+                time.sleep(interval)
+
             current = _snapshot_sources()
-            if current == previous:
+            if current != previous:
+                pending_changes.update(
+                    p for p in current.keys() | previous.keys()
+                    if current.get(p) != previous.get(p)
+                )
+                previous = current
+                pending_since = time.monotonic()
                 continue
-            changed = sorted({p for p in current.keys() | previous.keys() if current.get(p) != previous.get(p)})
-            time.sleep(0.3)  # let the editor finish writing
-            names = ", ".join(str(p.relative_to(BASE_DIR)) for p in changed[:3])
-            more = f" (+{len(changed) - 3} more)" if len(changed) > 3 else ""
-            print(f"[*] Change detected: {names}{more}")
-            previous = _snapshot_sources()
-            safe_build()
+
+            if pending_since is not None and time.monotonic() - pending_since >= debounce:
+                changed = sorted(pending_changes)
+                names = ", ".join(str(p.relative_to(BASE_DIR)) for p in changed[:3])
+                more = f" (+{len(changed) - 3} more)" if len(changed) > 3 else ""
+                print(f"[*] Changes settled: {names}{more}")
+                safe_build()
+                pending_since = None
+                pending_changes.clear()
     except KeyboardInterrupt:
         print("\n[*] Watch stopped.")
+    finally:
+        if stop_event is not None:
+            print("[*] Watch stopped.")
 
 
 def cmd_build(args):
@@ -210,19 +236,79 @@ def cmd_build(args):
 
 def cmd_serve(args):
     """Serves the /dist folder on a local web server and opens the browser."""
+    import io
     import http.server
+    import os
     import socketserver
+    import threading
     import webbrowser
     from pipeline.config import DIST_DIR
 
-    if not (DIST_DIR / "index.html").exists():
-        print("[*] Site not built yet. Building first...")
+    watching = getattr(args, "watch", False)
+
+    def build_once():
         from pipeline.builder import SiteBuilder
+
         SiteBuilder().build_all()
+        revision[0] += 1
+        print("[+] Build complete! Static site generated in /dist")
+
+    revision = [0]
+    if watching:
+        print("[*] Building site for live preview...")
+        build_once()
+    elif not (DIST_DIR / "index.html").exists():
+        print("[*] Site not built yet. Building first...")
+        build_once()
 
     port = args.port
-    handler = lambda *a, **k: http.server.SimpleHTTPRequestHandler(*a, directory=str(DIST_DIR), **k)
-    
+    class PreviewHandler(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.partition("?")[0] == "/__dev/revision":
+                body = str(revision[0]).encode("ascii")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            super().do_GET()
+
+        def send_head(self):
+            path = self.translate_path(self.path)
+            if watching and path.lower().endswith(".html") and os.path.isfile(path):
+                with open(path, "rb") as html_file:
+                    body = html_file.read()
+                script = (
+                    b"<script>(function(){var v=null;setInterval(function(){"
+                    b"fetch('/__dev/revision',{cache:'no-store'}).then(function(r){return r.text()})"
+                    b".then(function(n){if(v!==null&&n!==v)location.reload();v=n})"
+                    b".catch(function(e){console.warn('Live preview check failed',e)});"
+                    b"},1000)})();</script>"
+                )
+                body = body.replace(b"</body>", script + b"</body>", 1)
+                self.send_response(200)
+                self.send_header("Content-Type", self.guess_type(path))
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                return io.BytesIO(body)
+            return super().send_head()
+
+    handler = lambda *a, **k: PreviewHandler(*a, directory=str(DIST_DIR), **k)
+
+    stop_event = threading.Event()
+    watcher = None
+    if watching:
+        watcher = threading.Thread(
+            target=_watch_and_build,
+            args=(build_once,),
+            kwargs={"stop_event": stop_event, "initial_build": False},
+            daemon=True,
+        )
+        watcher.start()
+
     print(f"[*] Serving Dine with Junn V2 at: http://localhost:{port}/")
     print("[*] Opening your web browser... (Press Ctrl+C to stop)")
     webbrowser.open(f"http://localhost:{port}/index.html")
@@ -232,6 +318,10 @@ def cmd_serve(args):
             httpd.serve_forever()
     except KeyboardInterrupt:
         print("\n[*] Server stopped.")
+    finally:
+        stop_event.set()
+        if watcher is not None:
+            watcher.join(timeout=2)
 
 def cmd_sync_images(args):
     """Fetches photos from Discord and launches visual review UI."""
@@ -723,6 +813,7 @@ def main():
     # Serve command
     serve_parser = subparsers.add_parser("serve", help="Start local web server and open site in browser")
     serve_parser.add_argument("--port", type=int, default=8080, help="Port to serve on (default: 8080)")
+    serve_parser.add_argument("--watch", action="store_true", help="Rebuild after source edits settle and reload the browser")
 
     # Sync-images command
     sync_parser = subparsers.add_parser("sync-images", help="Fetch photos from Discord and launch visual review UI")
