@@ -39,8 +39,6 @@ class DiscordImageSyncer:
         before = None
         try:
             import requests
-            import urllib3
-            urllib3.disable_warnings()
 
             while len(candidates) < limit:
                 page_limit = min(100, max(limit, 20))
@@ -55,7 +53,7 @@ class DiscordImageSyncer:
                         "User-Agent": "DineWithJunn-Sync/2.0"
                     },
                     timeout=15,
-                    verify=False
+                    verify=True
                 )
 
                 if resp.status_code != 200:
@@ -296,6 +294,7 @@ class DiscordImageSyncer:
         for idx, item in enumerate(assignments, start=1):
             dish_name = item.get("dish_name", "")
             date_str = item.get("date", "")
+            meal_type = item.get("meal_type", "")
             url = item.get("url", "")
 
             if not url:
@@ -325,11 +324,12 @@ class DiscordImageSyncer:
                     dish_name,
                     saved_rel_path,
                     date_str=date_str,
+                    meal_type=meal_type,
                 )
                 if updated:
                     print(f"  -> Applied: {dish_name} => {saved_rel_path}")
                 else:
-                    print(f"  [!] Could not find Markdown meal to update: {date_str} - {dish_name}")
+                    print(f"  [!] Could not uniquely find Markdown meal to update: {date_str} - {meal_type} - {dish_name}")
 
                 # Clean temporary downloaded file
                 if "temp_dl_" in str(src_path) and src_path.exists():

@@ -46,8 +46,9 @@ class ImageProcessor:
         dish_name: str,
         new_image_path: str,
         date_str: str = "",
+        meal_type: str = "",
     ) -> bool:
-        """Updates or inserts the '- Image: ...' line for a specific dish in the Markdown file."""
+        """Updates one meal's image, using its meal type to disambiguate repeated dishes."""
         if not md_path.exists():
             return False
 
@@ -62,18 +63,29 @@ class ImageProcessor:
             day_match = re.search(day_pattern, content, re.MULTILINE | re.DOTALL)
             if not day_match:
                 return False
-            day_content = day_match.group(2)
-            match = re.search(meal_pattern, day_content, re.DOTALL)
-            if not match:
-                return False
-            start = day_match.start(2) + match.start()
-            end = day_match.start(2) + match.end()
+            search_content = day_match.group(2)
+            offset = day_match.start(2)
         else:
-            match = re.search(meal_pattern, content, re.DOTALL)
-            if not match:
-                return False
-            start = match.start()
-            end = match.end()
+            search_content = content
+            offset = 0
+
+        matches = list(re.finditer(meal_pattern, search_content, re.DOTALL))
+        if meal_type:
+            matches = [
+                candidate
+                for candidate in matches
+                if any(
+                    line.startswith("- Meal:")
+                    and line[len("- Meal:"):].strip() == meal_type
+                    for line in candidate.group(2).splitlines()
+                )
+            ]
+        if len(matches) != 1:
+            return False
+
+        match = matches[0]
+        start = offset + match.start()
+        end = offset + match.end()
 
         header = match.group(1)
         meal_body = match.group(2)
