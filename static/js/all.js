@@ -118,9 +118,10 @@ document.addEventListener('DOMContentLoaded', function() {
   function parseSearchQuery(rawInput) {
     const keyword = String(rawInput || '').toLowerCase().trim();
     const priceFilters = [];
+    const exactTerms = [];
 
     if (!keyword) {
-      return { terms: [], priceFilters, cleanedKeyword: '' };
+      return { terms: [], exactTerms, priceFilters, cleanedKeyword: '' };
     }
 
     const priceFilterRegex = /(>=|<=|=|>|<)\s*(?:r?m\s*)?(\d+(?:\.\d+)?)/gi;
@@ -131,13 +132,18 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     let cleaned = keyword.replace(priceFilterRegex, ' ');
+    cleaned = cleaned.replace(/["“]([^"”]+)["”]|'([^']+)'/g, (match, doubleQuoted, singleQuoted) => {
+      const phrase = (doubleQuoted || singleQuoted || '').trim();
+      if (phrase) exactTerms.push(phrase);
+      return ' ';
+    });
     if (cleaned.includes('free')) {
       priceFilters.push({ op: '=', value: 0 });
       cleaned = cleaned.replace(/\bfree\b/g, ' ');
     }
 
     const terms = cleaned.split(/\s+/).filter(t => t.length > 0);
-    return { terms, priceFilters, cleanedKeyword: cleaned.trim() };
+    return { terms, exactTerms, priceFilters, cleanedKeyword: cleaned.trim() };
   }
 
   function evaluatePrice(priceNum, filters) {
@@ -160,7 +166,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function filterItems(items, query) {
-    const { terms, priceFilters } = parseSearchQuery(query);
+    const { terms, exactTerms, priceFilters } = parseSearchQuery(query);
     const isMetricSort = currentMode !== 'food' && (sortDropdown.value === 'price-asc' || sortDropdown.value === 'price-desc');
     const activeMetric = isMetricSort ? insightMetricDropdown.value : 'total';
 
@@ -176,7 +182,7 @@ document.addEventListener('DOMContentLoaded', function() {
       if (!evaluatePrice(priceVal, priceFilters)) return false;
 
       // 2. Text terms match
-      if (!terms.length) return true;
+      if (!terms.length && !exactTerms.length) return true;
       let expenseTerms = '';
       if (item.expenses_etc) {
         expenseTerms += ' ' + item.expenses_etc.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
@@ -206,7 +212,27 @@ document.addEventListener('DOMContentLoaded', function() {
         expenseTerms
       ).toLowerCase();
 
-      return terms.every(t => haystack.includes(t));
+      const exactFields = [
+        item.dish_name,
+        item.restaurant,
+        item.meal_type,
+        item.date,
+        item.title,
+        item.outro_title,
+        item.month_slug,
+        item.era,
+        item.teaser
+      ].filter(Boolean).map(value => String(value).toLowerCase().trim());
+
+      if (item.expenses_etc) {
+        item.expenses_etc.forEach(expense => {
+          if (expense.label) exactFields.push(String(expense.label).toLowerCase().trim());
+          if (expense.note) exactFields.push(String(expense.note).toLowerCase().trim());
+        });
+      }
+
+      return terms.every(t => haystack.includes(t)) &&
+        exactTerms.every(exact => exactFields.includes(exact));
     });
   }
 
