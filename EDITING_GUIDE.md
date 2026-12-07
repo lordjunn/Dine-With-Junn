@@ -145,7 +145,8 @@ notes. It refuses to wipe a month that has been started.
 | Action | Command |
 | :--- | :--- |
 | **🔨 Build Static Site** | `python scripts/cli.py build` |
-| **👀 Auto-Rebuild on Save** | `python scripts/cli.py build --watch` (pair with Live Server on `dist/`) |
+| **👀 Live Preview While Editing** | `python scripts/cli.py serve --watch` (auto-rebuilds and refreshes the browser) |
+| **🔨 Auto-Rebuild Only** | `python scripts/cli.py build --watch` |
 | **🌐 Preview in Browser** | `python scripts/cli.py serve` |
 | **📸 Sync Discord Photos** | `python scripts/cli.py sync-images 2026-09` |
 | **✨ Create Next Month** | `python scripts/cli.py new-month --era "Arc 1"` |

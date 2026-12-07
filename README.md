@@ -29,6 +29,8 @@ presentation of the diary, not the source of truth.
 - A quiet month with custom writing is still a real month and remains visible.
 - `dist/` and CSV datasets are generated outputs; do not edit them manually.
 - CI validates content, builds the site, and deploys it to GitHub Pages.
+- CI publishes generated CSVs with the site and does not push generated changes
+  back to the source branch.
 
 ## Project map
 

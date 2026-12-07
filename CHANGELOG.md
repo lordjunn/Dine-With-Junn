@@ -3,6 +3,19 @@
 Notable changes to the Dine with Junn pipeline, CLI, and content format.
 Newest first. Dates are `YYYY-MM-DD`.
 
+## 2026-11-30
+
+### Added
+- Content validation for monthly frontmatter, expense values, and calendar dates.
+- Tests covering invalid config, Discord TLS verification, and the complete
+  standalone site-rendering fallback when Jinja is unavailable.
+
+### Changed
+- CI deploys generated CSVs with the site instead of committing them back to
+  the source branch.
+- Invalid `config.json` now fails explicitly instead of silently using defaults.
+- Discord API requests verify TLS certificates.
+
 ## 2026-11-12
 
 ### Added

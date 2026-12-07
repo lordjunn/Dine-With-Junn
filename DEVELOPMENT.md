@@ -8,8 +8,10 @@ by [`pipeline/analytics.py`](pipeline/analytics.py), and
 [`pipeline/builder.py`](pipeline/builder.py) renders the static site into
 `dist/`.
 
-The builder also generates search data and, in CI, the CSV datasets in
-`data/`. Generated files should not be edited by hand.
+The builder generates search data and CSV datasets in `dist/data/` for the
+published site. `python scripts/cli.py build --csv` also refreshes the local
+CSV copies in `data/`. CI deploys the generated site without committing files
+back to the source branch.
 
 ## Build locally
 
@@ -19,8 +21,27 @@ python scripts/cli.py build
 python scripts/cli.py build --csv
 ```
 
-`validate` checks Markdown structure, referenced images, and a complete
-SiteBuilder smoke test.
+`validate` checks frontmatter and expense values, calendar dates, referenced
+images, and a complete SiteBuilder smoke test.
+
+## Preview while editing
+
+For a live preview that rebuilds after you stop editing and refreshes the
+browser when the build completes, run:
+
+```powershell
+python scripts/cli.py serve --watch
+```
+
+The site opens at `http://localhost:8080/`. Rebuilds begin after 1.5 seconds
+without source changes, avoiding repeated builds while an editor is saving.
+Stop the server and watcher with `Ctrl+C`.
+
+For rebuilds without the local server, use `python scripts/cli.py build --watch`.
+It watches `content/`, `templates/`, `static/`, `images/`, `themes/`, and
+`config.json`; changes to Python files in `pipeline/` or `scripts/` need a
+restart. `python scripts/cli.py serve` without `--watch` builds only when
+`dist/index.html` is missing, then serves the existing site.
 
 ## Month visibility
 
@@ -37,6 +58,8 @@ quiet but meaningful months visible.
 
 `sync-images` selects the newest month with an unlinked meal when no slug is
 provided. The review UI writes image paths back to the source Markdown.
+Assignments target a meal by date, dish name, and meal type so repeated dishes
+on the same day are updated independently.
 Images must be committed alongside those paths before CI validation can pass.
 
 Image processing and generated site output use content comparisons to avoid
@@ -49,8 +72,7 @@ The workflow in [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 1. Installs dependencies and Ruff.
 2. Validates Markdown and referenced assets.
 3. Builds the static site and CSV datasets.
-4. Commits changed generated CSVs.
-5. Uploads and deploys `dist/` to GitHub Pages.
+4. Uploads and deploys `dist/` to GitHub Pages.
 
 Keep unfinished image references empty (`- Image: ""`) until the corresponding
 file is ready to push.
