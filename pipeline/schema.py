@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import Dict, List, Optional
 from dataclasses import dataclass, field
 
 @dataclass
@@ -18,8 +18,25 @@ class Expenses:
     utilities_note: str = ""
     petrol: float = 0.0
     petrol_note: str = ""
-    etc: List[EtcExpenseItem] = field(default_factory=list)
-    work_claims: List[EtcExpenseItem] = field(default_factory=list)
+    category_items: Dict[str, List[EtcExpenseItem]] = field(default_factory=dict)
+
+    @property
+    def etc(self) -> List[EtcExpenseItem]:
+        return self.category_items.get("etc", [])
+
+    @property
+    def work_claims(self) -> List[EtcExpenseItem]:
+        return self.category_items.get("work_claims", [])
+
+    @property
+    def has_items(self) -> bool:
+        return (
+            bool(self.adulting_items)
+            or any(self.category_items.values())
+            or self.rental > 0
+            or self.utilities > 0
+            or self.petrol > 0
+        )
 
 @dataclass
 class ArchiveMetadata:
@@ -91,6 +108,8 @@ class MonthAnalytics:
     average_cost_per_day: float = 0.0
     etc_expenses_total: float = 0.0
     work_claims_total: float = 0.0
+    expense_category_totals: Dict[str, float] = field(default_factory=dict)
+    personal_expense_category_totals: Dict[str, float] = field(default_factory=dict)
     total_cash_damage: float = 0.0
     
     # Chart.js visualization datasets

@@ -44,6 +44,7 @@ MEAL_IMAGE_FORMAT = "PNG"
 CONFIG_FILE = BASE_DIR / "config.json"
 
 import json
+import re
 
 def load_site_config() -> dict:
     default_cfg = {
@@ -60,7 +61,15 @@ def load_site_config() -> dict:
         },
         "labels": {
             "nom_nom_days": "Nom nom days"
-        }
+        },
+        "expense_categories": {
+            "etc": {"label": "Etc. Expenses", "personal_spending": "include"},
+            "work_claims": {
+                "label": "💼 Work Claims (Reimbursed)",
+                "personal_spending": "exclude",
+            },
+            "flexi_claims": {"label": "Flexi Claims", "personal_spending": "exclude"},
+        },
     }
     if not CONFIG_FILE.exists():
         return default_cfg
@@ -74,7 +83,13 @@ def load_site_config() -> dict:
     if not isinstance(data, dict):
         raise ValueError(f"{CONFIG_FILE.name} must contain a JSON object.")
 
-    for section in ("author", "site", "labels", "recurring_monthly_expenses"):
+    for section in (
+        "author",
+        "site",
+        "labels",
+        "recurring_monthly_expenses",
+        "expense_categories",
+    ):
         if section in data and not isinstance(data[section], dict):
             raise ValueError(f"{CONFIG_FILE.name} section '{section}' must be an object.")
 
@@ -82,6 +97,45 @@ def load_site_config() -> dict:
     for section in ("author", "site", "labels"):
         if section in data:
             result[section] = {**default_cfg[section], **data[section]}
+    categories = {
+        **default_cfg["expense_categories"],
+        **data.get("expense_categories", {}),
+    }
+    reserved_category_keys = {
+        "rental",
+        "adulting_fees",
+        "adulting",
+        "utilities",
+        "household_contribution",
+        "petrol",
+    }
+    for key, definition in categories.items():
+        if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", key):
+            raise ValueError(
+                f"{CONFIG_FILE.name} expense category keys must be lowercase "
+                "snake_case identifiers."
+            )
+        if key in reserved_category_keys:
+            raise ValueError(
+                f"{CONFIG_FILE.name} expense category '{key}' conflicts with a "
+                "built-in monthly expense field."
+            )
+        if not isinstance(definition, dict):
+            raise ValueError(
+                f"{CONFIG_FILE.name} expense category '{key}' must be an object."
+            )
+        label = definition.get("label")
+        if not isinstance(label, str) or not label.strip():
+            raise ValueError(
+                f"{CONFIG_FILE.name} expense category '{key}' needs a non-empty label."
+            )
+        spending_mode = definition.get("personal_spending")
+        if spending_mode not in ("include", "exclude"):
+            raise ValueError(
+                f"{CONFIG_FILE.name} expense category '{key}' personal_spending "
+                "must be 'include' or 'exclude'."
+            )
+    result["expense_categories"] = categories
     return result
 
 # Site Metadata

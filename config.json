@@ -13,6 +13,20 @@
   "labels": {
     "nom_nom_days": "Nom Nom Days"
   },
+  "expense_categories": {
+    "etc": {
+      "label": "Etc. Expenses",
+      "personal_spending": "include"
+    },
+    "work_claims": {
+      "label": "💼 Work Claims (Reimbursed)",
+      "personal_spending": "exclude"
+    },
+    "flexi_claims": {
+      "label": "💼 Flexi Claims (Reimbursed)",
+      "personal_spending": "exclude"
+    }
+  },
   "recurring_monthly_expenses": {
     "adulting_fees": [
       {
