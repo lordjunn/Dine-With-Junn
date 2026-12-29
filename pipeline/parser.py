@@ -7,12 +7,22 @@ from pipeline.schema import (
     MonthData, DayEntry, MealItem, Expenses, EtcExpenseItem,
     ArchiveMetadata, OutroMetadata
 )
+from pipeline.config import load_site_config
 
 class MarkdownContentParser:
     """Parses Dine with Junn V2 Markdown content files into MonthData objects."""
 
-    def __init__(self, content_dir: Optional[Path] = None):
+    def __init__(
+        self,
+        content_dir: Optional[Path] = None,
+        expense_categories: Optional[Dict[str, Any]] = None,
+    ):
         self.content_dir = Path(content_dir) if content_dir else Path(__file__).resolve().parent.parent / "content"
+        self.expense_categories = (
+            expense_categories
+            if expense_categories is not None
+            else load_site_config()["expense_categories"]
+        )
 
     def parse_file(self, md_path: Path) -> MonthData:
         """Parses a single Markdown file and returns a MonthData object."""
@@ -112,36 +122,22 @@ class MarkdownContentParser:
         elif petrol_raw is not None:
             petrol_amount = self._clean_float(petrol_raw)
 
-        # 4. Etc items
-        etc_items = []
-        for item in expenses_raw.get("etc", []):
-            if isinstance(item, dict):
+        category_items = {}
+        for key in self.expense_categories:
+            category_items[key] = []
+            raw_items = expenses_raw.get(key, [])
+            if not isinstance(raw_items, list):
+                raise ValueError(f"expenses.{key} must be a list.")
+            for item in raw_items:
+                if not isinstance(item, dict):
+                    continue
                 l_val = str(item.get("label", "")).strip()
                 a_val = self._clean_float(item.get("amount", 0.0))
                 d_val = self._clean_int(item.get("day"))
                 n_val = str(item.get("note", item.get("comment", ""))).strip()
-                # Filter placeholder items like - label: "(word here)"
                 if (not l_val or l_val in ("(word here)", "word here")) and a_val == 0.0:
                     continue
-                etc_items.append(EtcExpenseItem(
-                    label=l_val,
-                    amount=a_val,
-                    day=d_val,
-                    note=n_val
-                ))
-
-        # 5. Work claims items (reimbursed by company)
-        work_claims_items = []
-        for item in expenses_raw.get("work_claims", []):
-            if isinstance(item, dict):
-                l_val = str(item.get("label", "")).strip()
-                a_val = self._clean_float(item.get("amount", 0.0))
-                d_val = self._clean_int(item.get("day"))
-                n_val = str(item.get("note", item.get("comment", ""))).strip()
-                # Filter placeholder items
-                if (not l_val or l_val in ("(word here)", "word here")) and a_val == 0.0:
-                    continue
-                work_claims_items.append(EtcExpenseItem(
+                category_items[key].append(EtcExpenseItem(
                     label=l_val,
                     amount=a_val,
                     day=d_val,
@@ -157,8 +153,7 @@ class MarkdownContentParser:
             utilities_note=util_note,
             petrol=petrol_amount,
             petrol_note=petrol_note,
-            etc=etc_items,
-            work_claims=work_claims_items
+            category_items=category_items
         )
 
         # Parse Daily Entries
@@ -304,14 +299,19 @@ class MarkdownContentParser:
 
             # Section sub-items
             if current_section == "expenses":
-                if stripped.startswith("etc:"):
-                    current_list = "etc"
-                    result["expenses"]["etc"] = []
-                    i += 1
-                    continue
-                elif stripped.startswith("work_claims:"):
-                    current_list = "work_claims"
-                    result["expenses"]["work_claims"] = []
+                expense_key, separator, expense_value = stripped.partition(":")
+                if separator and expense_key.strip() in self.expense_categories:
+                    expense_key = expense_key.strip()
+                    current_item = None
+                    if expense_value.strip() in ("", "[]"):
+                        current_list = expense_key
+                        result["expenses"][expense_key] = []
+                    else:
+                        try:
+                            result["expenses"][expense_key] = float(expense_value)
+                        except ValueError:
+                            result["expenses"][expense_key] = self._unquote(expense_value)
+                        current_list = None
                     i += 1
                     continue
                 elif any(stripped.lower().startswith(p) for p in ("adulting fees:", "adulting_fees:")) and stripped.endswith(":"):
@@ -339,7 +339,7 @@ class MarkdownContentParser:
                         continue
                     else:
                         current_list = None
-                elif current_list in ("etc", "Adulting fees", "work_claims"):
+                elif current_list in (*self.expense_categories, "Adulting fees"):
                     if stripped.startswith("- "):
                         # New list item
                         current_item = {}

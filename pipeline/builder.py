@@ -190,9 +190,13 @@ class SiteBuilder:
     def __init__(self, content_dir: Optional[Path] = None, dist_dir: Optional[Path] = None):
         self.content_dir = Path(content_dir) if content_dir else CONTENT_DIR
         self.dist_dir = Path(dist_dir) if dist_dir else DIST_DIR
-        self.parser = MarkdownContentParser(self.content_dir)
-        self.analytics_engine = SpendingAnalyticsEngine()
         self.site_config = load_site_config()
+        self.parser = MarkdownContentParser(
+            self.content_dir, self.site_config["expense_categories"]
+        )
+        self.analytics_engine = SpendingAnalyticsEngine(
+            self.site_config["expense_categories"]
+        )
 
     def build_all(self, export_csv: Optional[bool] = None):
         """Executes the full static site build process."""
@@ -649,16 +653,27 @@ class SiteBuilder:
                 note_html = f' <span class="expense-note-badge" tabindex="0" title="{safe_note}" aria-label="{safe_note}"><span class="expense-note-icon">💬</span><span class="expense-note-tooltip">{safe_note}</span></span>'
             return f"<li>{day_str}{it.label} - RM {it.amount:.2f}{note_html}</li>"
 
-        etc_items_html = ""
-        if month.expenses.etc:
-            etc_lis = "".join([_format_expense_li(it) for it in month.expenses.etc])
-            etc_items_html = f"""
-            <li class="stat-etc">
-              <strong>Etc. Expenses:</strong> RM {analytics.etc_expenses_total:.2f}
+        import html as py_html
+        category_html = []
+        category_config = ctx.get("site_config", {}).get("expense_categories", {})
+        for key, definition in category_config.items():
+            items = month.expenses.category_items.get(key, [])
+            if not items:
+                continue
+            category_label = py_html.escape(definition["label"])
+            category_total = analytics.expense_category_totals.get(key, 0.0)
+            category_note = ""
+            if definition["personal_spending"] == "exclude":
+                category_note = ' <span class="expense-category-note">(excluded from personal cash damage)</span>'
+            category_lis = "".join(_format_expense_li(item) for item in items)
+            category_html.append(f"""
+            <li class="stat-expense-category">
+              <strong>{category_label}:</strong> RM {category_total:.2f}{category_note}
               <ul class="etc-nested-list">
-                {etc_lis}
+                {category_lis}
               </ul>
-            </li>"""
+            </li>""")
+        categories_html = "".join(category_html)
 
         # Adulting fees / Rental block (supports itemized list or single float)
         rent_html = ""
@@ -688,18 +703,6 @@ class SiteBuilder:
 
         util_html = f"<li><strong>{month.expenses.utilities_label}:</strong> RM {month.expenses.utilities:.2f}{util_note_html}</li>" if month.expenses.utilities > 0 else ""
         petrol_html = f"<li><strong>Petrol:</strong> RM {month.expenses.petrol:.2f}{petrol_note_html}</li>" if month.expenses.petrol > 0 else ""
-
-        # Work claims block (reimbursed by company, 0 personal damage)
-        work_claims_html = ""
-        if month.expenses.work_claims:
-            claims_lis = "".join([_format_expense_li(it) for it in month.expenses.work_claims])
-            work_claims_html = f"""
-            <li class="stat-work-claims">
-              <strong>💼 Work Claims (Reimbursed):</strong> RM {analytics.work_claims_total:.2f}
-              <ul class="etc-nested-list">
-                {claims_lis}
-              </ul>
-            </li>"""
 
         b_avg_html = f' <span class="avg-note">(~RM {analytics.breakfast_average:.2f} per meal)</span>' if analytics.breakfast_count > 1 else ''
         l_avg_html = f' <span class="avg-note">(~RM {analytics.lunch_average:.2f} per meal)</span>' if analytics.lunch_count > 1 else ''
@@ -740,8 +743,7 @@ class SiteBuilder:
         <li class="stat-avg-day">
           <strong>Average cost per day:</strong> RM {analytics.average_cost_per_day:.2f}
         </li>
-        {etc_items_html}
-        {work_claims_html}
+        {categories_html}
         {rent_html}
         {util_html}
         {petrol_html}
@@ -815,6 +817,21 @@ class SiteBuilder:
                 "dinner_avg": analytics_obj.dinner_average,
                 "avgPerDay": analytics_obj.average_cost_per_day,
                 "etcExpenses": analytics_obj.etc_expenses_total,
+                "expense_categories": self.site_config["expense_categories"],
+                "expenses_by_category": {
+                    key: [
+                        {
+                            "day": it.day,
+                            "label": it.label,
+                            "amount": it.amount,
+                            "note": it.note,
+                        }
+                        for it in items
+                    ]
+                    for key, items in month_obj.expenses.category_items.items()
+                },
+                "expense_category_totals": analytics_obj.expense_category_totals,
+                "personal_expense_category_totals": analytics_obj.personal_expense_category_totals,
                 "nom_nom_days": month_obj.nom_nom_days,
                 "image": month_obj.outro.image or month_obj.archive.image,
                 "prose": month_obj.outro.prose,
@@ -992,8 +1009,7 @@ class SiteBuilder:
             and month.expenses.rental == expected_fee_total
             and month.expenses.utilities == expected_utilities
             and month.expenses.petrol == expected_petrol
-            and not month.expenses.etc
-            and not month.expenses.work_claims
+            and all(not items for items in month.expenses.category_items.values())
         )
 
     def _generate_legacy_alias(self, month_obj: MonthData):

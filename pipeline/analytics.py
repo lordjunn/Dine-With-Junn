@@ -1,9 +1,17 @@
 from datetime import datetime
 from typing import List, Tuple
 from pipeline.schema import MonthData, MonthAnalytics, DayEntry, MealItem
+from pipeline.config import load_site_config
 
 class SpendingAnalyticsEngine:
     """Calculates financial statistics, averages, and chart datasets for a MonthData instance."""
+
+    def __init__(self, expense_categories=None):
+        self.expense_categories = (
+            expense_categories
+            if expense_categories is not None
+            else load_site_config()["expense_categories"]
+        )
 
     def compute(self, month_data: MonthData) -> MonthAnalytics:
         """Computes complete analytics for a month."""
@@ -74,16 +82,23 @@ class SpendingAnalyticsEngine:
         active_days_count = month_data.nom_nom_days if (month_data.nom_nom_days and month_data.nom_nom_days > 0) else days_with_meals
         avg_per_day = (purely_food / active_days_count) if active_days_count > 0 else 0.0
 
-        # Etc Expenses Total
-        etc_total = sum(item.amount for item in month_data.expenses.etc)
-
-        # Work Claims Total (Reimbursed by company, NOT added to personal cash damage)
-        work_claims_total = sum(item.amount for item in month_data.expenses.work_claims)
+        expense_category_totals = {
+            key: sum(item.amount for item in items)
+            for key, items in month_data.expenses.category_items.items()
+        }
+        personal_expense_category_totals = {
+            key: total
+            if self.expense_categories.get(key, {}).get("personal_spending") == "include"
+            else 0.0
+            for key, total in expense_category_totals.items()
+        }
+        etc_total = expense_category_totals.get("etc", 0.0)
+        work_claims_total = expense_category_totals.get("work_claims", 0.0)
 
         # Total Cash Damage
         cash_damage = (
             purely_food +
-            etc_total +
+            sum(personal_expense_category_totals.values()) +
             month_data.expenses.rental +
             month_data.expenses.utilities +
             month_data.expenses.petrol
@@ -103,6 +118,14 @@ class SpendingAnalyticsEngine:
             average_cost_per_day=round(avg_per_day, 2),
             etc_expenses_total=round(etc_total, 2),
             work_claims_total=round(work_claims_total, 2),
+            expense_category_totals={
+                key: round(total, 2)
+                for key, total in expense_category_totals.items()
+            },
+            personal_expense_category_totals={
+                key: round(total, 2)
+                for key, total in personal_expense_category_totals.items()
+            },
             total_cash_damage=round(cash_damage, 2),
             chart_labels=chart_labels,
             chart_full_labels=chart_full_labels,
