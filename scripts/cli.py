@@ -12,7 +12,14 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from pipeline.migrator import V1HtmlMigrator
-from pipeline.config import BASE_DIR, CONTENT_DIR, IMAGES_DIR, TEMPLATES_DIR, V1_BASE_DIR
+from pipeline.config import (
+    BASE_DIR,
+    CONTENT_DIR,
+    IMAGES_DIR,
+    TEMPLATES_DIR,
+    V1_BASE_DIR,
+    load_site_config,
+)
 
 
 def _load_recurring_expenses() -> dict:
@@ -60,16 +67,12 @@ def _render_recurring_expenses() -> str:
 
     for key in ("utilities", "petrol"):
         lines.append(f"  {key}: {_yaml_scalar(recurring.get(key, 0.0))}")
-    lines.append("  etc:")
-    lines.append('    - label: ""')
-    lines.append("      day: ")
-    lines.append("      amount: 0.00")
-    lines.append('      note: ""')
-    lines.append("  work_claims:")
-    lines.append('    - label: ""')
-    lines.append("      day: ")
-    lines.append("      amount: 0.00")
-    lines.append('      note: ""')
+    for key, definition in load_site_config()["expense_categories"].items():
+        lines.append(f"  {key}:")
+        lines.append('    - label: ""')
+        lines.append("      day: ")
+        lines.append("      amount: 0.00")
+        lines.append('      note: ""')
     return "\n".join(lines)
 
 
@@ -102,8 +105,7 @@ def _is_empty_month_template(month_path: Path) -> bool:
         or expenses.utilities != float(recurring.get("utilities", 0.0))
         or expenses.petrol != float(recurring.get("petrol", 0.0))
         or actual_adulting != expected_adulting
-        or any(item.amount != 0 for item in expenses.etc)
-        or any(item.amount != 0 for item in expenses.work_claims)
+        or any(expenses.category_items.values())
     ):
         return False
 

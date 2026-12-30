@@ -3,12 +3,11 @@ import datetime
 import math
 import re
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Optional
 
+from pipeline.config import load_site_config
 
 _EXPENSE_LIST_KEYS = (
-    "etc",
-    "work_claims",
     "adulting_fees",
     "Adulting fees",
     "Adulting Fees",
@@ -79,9 +78,14 @@ def _validate_expense_list(
 
 
 def validate_month_content(
-    frontmatter: Mapping[str, Any], body: str, filename: str
+    frontmatter: Mapping[str, Any],
+    body: str,
+    filename: str,
+    expense_categories: Optional[Mapping[str, Any]] = None,
 ) -> list[str]:
     """Checks the supported monthly frontmatter and date/expense value shapes."""
+    if expense_categories is None:
+        expense_categories = load_site_config()["expense_categories"]
     errors = []
     filename_match = re.fullmatch(r"(\d{4})-(\d{2})\.md", filename)
     if not filename_match:
@@ -144,6 +148,18 @@ def validate_month_content(
     if not isinstance(expenses, Mapping):
         errors.append("Frontmatter expenses must be an object.")
     else:
+        supported_expense_keys = (
+            set(_EXPENSE_AMOUNT_KEYS)
+            | set(_EXPENSE_LIST_KEYS)
+            | set(expense_categories)
+        )
+        for key in expenses:
+            if key not in supported_expense_keys:
+                errors.append(
+                    f"expenses.{key} is not a configured expense category or "
+                    "supported monthly expense field."
+                )
+
         for key in _EXPENSE_AMOUNT_KEYS:
             if key not in expenses:
                 continue
@@ -162,7 +178,9 @@ def validate_month_content(
         for key in _EXPENSE_LIST_KEYS:
             if key in expenses and isinstance(expenses[key], list):
                 _validate_expense_list(expenses[key], key, errors)
-            elif key in expenses and key in ("etc", "work_claims"):
+
+        for key in expense_categories:
+            if key in expenses:
                 _validate_expense_list(expenses[key], key, errors)
 
     seen_dates = set()

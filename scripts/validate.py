@@ -45,7 +45,12 @@ def validate_content_and_assets() -> int:
             frontmatter, body = parser.parse_frontmatter(raw_text)
             errors.extend(
                 f"[{rel_md}] {message}"
-                for message in validate_month_content(frontmatter, body, md_file.name)
+                for message in validate_month_content(
+                    frontmatter,
+                    body,
+                    md_file.name,
+                    expense_categories=parser.expense_categories,
+                )
             )
             month = parser.parse_text(raw_text, filename=md_file.name)
         except Exception as e:
