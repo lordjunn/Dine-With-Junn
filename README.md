@@ -42,7 +42,7 @@ presentation of the diary, not the source of truth.
 | [`scripts/`](scripts/) | Command-line entry points and validation |
 | [`templates/`](templates/) | Jinja2 site templates |
 | [`static/`](static/) | CSS and JavaScript assets |
-| [`config.json`](config.json) | Site metadata and recurring expenses |
+| [`config.json`](config.json) | Site metadata, expense categories, and recurring expenses |
 | [`EDITING_GUIDE.md`](EDITING_GUIDE.md) | Daily diary and command instructions |
 | [`DEVELOPMENT.md`](DEVELOPMENT.md) | Architecture, CI, and contribution notes |
 | [`CHANGELOG.md`](CHANGELOG.md) | Log of notable pipeline, CLI, and format changes |

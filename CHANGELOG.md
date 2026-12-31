@@ -3,6 +3,18 @@
 Notable changes to the Dine with Junn pipeline, CLI, and content format.
 Newest first. Dates are `YYYY-MM-DD`.
 
+## 2026-12-27
+
+### Added
+- Configurable list-based expense categories in `config.json`, including whether
+  each category counts toward personal cash damage.
+- Separate Flexi Claims tracking. Employer-funded amounts are excluded from
+  personal cash damage; any out-of-pocket top-up can be recorded under `etc`.
+
+### Changed
+- Parsing, validation, monthly breakdowns, search data, and new-month templates
+  now support configured expense categories. Empty categories stay hidden.
+
 ## 2026-11-30
 
 ### Added

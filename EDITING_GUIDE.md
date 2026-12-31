@@ -100,9 +100,72 @@ expenses:
       amount: 4.24
     - label: "LRT Day Pass"
       day: 2
-      amount: 7.00        # Comments allowed with # !
+      amount: 6.00        # Comments allowed with # !
+  work_claims:
+    - label: "Client lunch"
+      day: 3
+      amount: 25.00       # Tracked, but excluded from personal cash damage
+  flexi_claims:
+    - label: "Medical stuff"
+      day: 4
+      amount: 50.00       # Flexi-funded portion; excluded from personal cash damage, up until a limit
 ---
 ```
+
+### Which expense category should I use?
+
+Choose based on **what the expense is for**, not only whether it happens every month:
+
+| Category | Use it for | Examples |
+| :--- | :--- | :--- |
+| **Adulting fees** | Necessary personal or household responsibilities that you're now paying for yourself. They can be monthly bills or occasional replacements; they do not have to recur every month. | Phone bill, household contribution, replacing worn-out everyday shoes |
+| **Rental** | Rent or other housing costs tracked in the `rental` field. | Monthly rent |
+| **Utilities** | Household utility bills. | Electricity, water, internet |
+| **Petrol** | Fuel for transport. | Petrol fill-up |
+| **Etc.** | One-off or irregular purchases and incidentals that are not an ongoing responsibility or necessary replacement. | A spontaneous purchase, a special outing, an unusual fee |
+| **Work claims** | Work-related expenses that will be reimbursed by your employer. Keep these separate from personal spending. | A work purchase paid out of pocket and claimed back |
+| **Flexi claims** | Purchases paid using your employer's flexi-claim benefit. The claimed portion is tracked separately from personal spending. | Dumbbells, a keyboard, or a mouse purchased with the flexi benefit |
+
+**For the shoes example:** if they're replacing everyday shoes you need and would previously have relied on your parents to buy, put them under **Adulting fees**. The fact that you only buy them every few months (or years) doesn't make them an `etc` expense. If they're an extra fashion purchase rather than a needed replacement, **Etc.** is a better fit.
+
+When an expense could fit more than one category, use the category that best explains *why you bought it*. Keep using that rule consistently month to month.
+
+### Adding or changing an expense category
+
+For an existing category, add entries to that month's `expenses` frontmatter in
+`content/YYYY-MM.md`. Both `work_claims` and `flexi_claims` are tracked separately and do
+**not** add to personal cash damage.
+
+If a purchase exceeds your flexi-claim limit, split it between the two categories: record
+the employer-funded portion under `flexi_claims` and your out-of-pocket top-up under `etc`.
+For example:
+
+```yaml
+flexi_claims:
+  - label: "Mouse"
+    day: 4
+    amount: 50.00
+etc:
+  - label: "Mouse (top-up)"
+    day: 4
+    amount: 10.00
+    note: "Remaining top-up after flexi claim ran out"
+```
+
+New list-based categories can be added in `config.json` → `expense_categories`; no pipeline
+code changes are needed. Give the category a `snake_case` key, a display `label`, and set
+`personal_spending` to `include` or `exclude`. Excluded categories are listed in the
+breakdown but do not count toward personal cash damage. For example, add this entry inside
+the existing `expense_categories` object:
+
+```json
+"equipment_fund": {
+  "label": "Equipment Fund",
+  "personal_spending": "exclude"
+}
+```
+
+For recurring monthly bills, use `config.json` → `recurring_monthly_expenses` instead.
 
 Image shorthand applies to `archive.image`, `outro.image`, and meal `- Image:` lines: a bare
 filename is looked up in `images/<year>/<Month name>/` of that month. Anything containing a
@@ -114,7 +177,9 @@ filename is looked up in `images/<year>/<Month name>/` of that month. Anything c
 
 `new-month` copies the entries in `config.json` → `recurring_monthly_expenses.adulting_fees`
 into every newly generated month. Update the label, day, amount, or note there when a
-recurring bill changes. Utilities and petrol can be set in the same configuration block.
+recurring bill changes. This is just the shortcut for pre-filling recurring items; occasional
+adulting expenses, such as a necessary replacement, can still be entered in that month's
+`Adulting fees` list. Utilities and petrol can be set in the same configuration block.
 
 If a generated month was never filled in, refresh it safely with:
 
