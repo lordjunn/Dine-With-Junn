@@ -106,7 +106,7 @@
 
   <!-- Outro Retrospective & Spending Summary -->
   <!-- Outro Retrospective & Spending Summary -->
-  {% if month.outro.title or month.outro.prose or analytics.purely_food_expenses > 0 %}
+  {% if month.outro.title or month.outro.prose or analytics.purely_food_expenses > 0 or month.expenses.has_items %}
   <section class="outro-section" id="outro-section">
     <div class="outro-top-row">
       {% if month.outro.image %}
@@ -161,45 +161,32 @@
           <strong>Average cost per day:</strong> RM {{ "%.2f" | format(analytics.average_cost_per_day) }}
         </li>
 
-        {% if month.expenses.etc %}
-          <li class="stat-etc">
-            <strong>Etc. Expenses:</strong> RM {{ "%.2f" | format(analytics.etc_expenses_total) }}
-            <ul class="etc-nested-list">
-              {% for item in month.expenses.etc %}
-                <li>
-                  {% if item.day %}({{ item.day }}) {% endif %}
-                  {{ item.label }} - RM {{ "%.2f" | format(item.amount) }}
-                  {% if item.note %}
-                    <span class="expense-note-badge" tabindex="0" title="{{ item.note }}" aria-label="{{ item.note }}">
-                      <span class="expense-note-icon">💬</span>
-                      <span class="expense-note-tooltip">{{ item.note }}</span>
-                    </span>
-                  {% endif %}
-                </li>
-              {% endfor %}
-            </ul>
-          </li>
-        {% endif %}
-
-        {% if month.expenses.work_claims %}
-          <li class="stat-work-claims">
-            <strong>💼 Work Claims (Reimbursed):</strong> RM {{ "%.2f" | format(analytics.work_claims_total) }}
-            <ul class="etc-nested-list">
-              {% for item in month.expenses.work_claims %}
-                <li>
-                  {% if item.day %}({{ item.day }}) {% endif %}
-                  {{ item.label }} - RM {{ "%.2f" | format(item.amount) }}
-                  {% if item.note %}
-                    <span class="expense-note-badge" tabindex="0" title="{{ item.note }}" aria-label="{{ item.note }}">
-                      <span class="expense-note-icon">💬</span>
-                      <span class="expense-note-tooltip">{{ item.note }}</span>
-                    </span>
-                  {% endif %}
-                </li>
-              {% endfor %}
-            </ul>
-          </li>
-        {% endif %}
+        {% for key, definition in site_config.expense_categories.items() %}
+          {% set items = month.expenses.category_items.get(key, []) %}
+          {% if items %}
+            <li class="stat-expense-category">
+              <strong>{{ definition.label }}:</strong>
+              RM {{ "%.2f" | format(analytics.expense_category_totals.get(key, 0)) }}
+              {% if definition.personal_spending == "exclude" %}
+                <span class="expense-category-note">(excluded from personal cash damage)</span>
+              {% endif %}
+              <ul class="etc-nested-list">
+                {% for item in items %}
+                  <li>
+                    {% if item.day %}({{ item.day }}) {% endif %}
+                    {{ item.label }} - RM {{ "%.2f" | format(item.amount) }}
+                    {% if item.note %}
+                      <span class="expense-note-badge" tabindex="0" title="{{ item.note }}" aria-label="{{ item.note }}">
+                        <span class="expense-note-icon">💬</span>
+                        <span class="expense-note-tooltip">{{ item.note }}</span>
+                      </span>
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </li>
+          {% endif %}
+        {% endfor %}
 
         {% if month.expenses.adulting_items %}
           <li class="stat-adulting">
