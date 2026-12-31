@@ -184,11 +184,10 @@ document.addEventListener('DOMContentLoaded', function() {
       // 2. Text terms match
       if (!terms.length && !exactTerms.length) return true;
       let expenseTerms = '';
-      if (item.expenses_etc) {
-        expenseTerms += ' ' + item.expenses_etc.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
-      }
-      if (item.expenses_work_claims) {
-        expenseTerms += ' ' + item.expenses_work_claims.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
+      if (item.expenses_by_category) {
+        Object.values(item.expenses_by_category).forEach(expenses => {
+          expenseTerms += ' ' + expenses.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
+        });
       }
       if (item.expenses_adulting) {
         expenseTerms += ' ' + item.expenses_adulting.map(e => (e.label || '') + ' ' + (e.note || '')).join(' ');
@@ -224,10 +223,14 @@ document.addEventListener('DOMContentLoaded', function() {
         item.teaser
       ].filter(Boolean).map(value => String(value).toLowerCase().trim());
 
-      if (item.expenses_etc) {
-        item.expenses_etc.forEach(expense => {
-          if (expense.label) exactFields.push(String(expense.label).toLowerCase().trim());
-          if (expense.note) exactFields.push(String(expense.note).toLowerCase().trim());
+      if (item.expenses_by_category) {
+        Object.entries(item.expenses_by_category).forEach(([key, expenses]) => {
+          const definition = (item.expense_categories || {})[key] || {};
+          if (definition.label) exactFields.push(String(definition.label).toLowerCase().trim());
+          expenses.forEach(expense => {
+            if (expense.label) exactFields.push(String(expense.label).toLowerCase().trim());
+            if (expense.note) exactFields.push(String(expense.note).toLowerCase().trim());
+          });
         });
       }
 
@@ -403,23 +406,27 @@ document.addEventListener('DOMContentLoaded', function() {
           return `<li>${dayPrefix}${it.label} - RM ${Number(it.amount || 0).toFixed(2)}${noteHtml}</li>`;
         };
 
-        const etcListHtml = (item.expenses_etc && item.expenses_etc.length)
-          ? `<li class="stat-etc">
-               <strong>Etc. Expenses:</strong> RM ${Number(item.etcExpenses || 0).toFixed(2)}
-               <ul class="etc-nested-list">
-                 ${item.expenses_etc.map(formatLi).join('')}
-               </ul>
-             </li>`
-          : '';
-
-        const workClaimsListHtml = (item.expenses_work_claims && item.expenses_work_claims.length)
-          ? `<li class="stat-work-claims">
-               <strong>💼 Work Claims (Reimbursed):</strong> RM ${Number(item.work_claims_total || 0).toFixed(2)}
-               <ul class="etc-nested-list">
-                 ${item.expenses_work_claims.map(formatLi).join('')}
-               </ul>
-             </li>`
-          : '';
+        const categoryListsHtml = Object.entries(item.expenses_by_category || {})
+          .map(([key, expenses]) => {
+            if (!expenses.length) return '';
+            const definition = (item.expense_categories || {})[key] || {};
+            const label = String(definition.label || key).replace(/[&<>"']/g, character => ({
+              '&': '&amp;',
+              '<': '&lt;',
+              '>': '&gt;',
+              '"': '&quot;',
+              "'": '&#39;'
+            })[character]);
+            const total = Number((item.expense_category_totals || {})[key] || 0);
+            const excluded = definition.personal_spending === 'exclude'
+              ? ' <span class="expense-category-note">(excluded from personal cash damage)</span>'
+              : '';
+            return `<li class="stat-expense-category">
+                      <strong>${label}:</strong> RM ${total.toFixed(2)}${excluded}
+                      <ul class="etc-nested-list">${expenses.map(formatLi).join('')}</ul>
+                    </li>`;
+          })
+          .join('');
 
         let adultingListHtml = '';
         if (item.expenses_adulting && item.expenses_adulting.length) {
@@ -481,8 +488,7 @@ document.addEventListener('DOMContentLoaded', function() {
               <li class="stat-avg-day">
                 <strong>Average cost per day:</strong> RM ${Number(item.avgPerDay || 0).toFixed(2)}
               </li>
-              ${etcListHtml}
-              ${workClaimsListHtml}
+              ${categoryListsHtml}
               ${adultingListHtml}
               ${utilHtml}
               ${petrolHtml}
